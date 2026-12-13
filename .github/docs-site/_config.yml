@@ -1,5 +1,6 @@
 # hiAgent docs site: Just the Docs on Jekyll, built from docs/ only.
-# Preview: cd docs && bundle exec jekyll serve
+# The site's own files (this config, the plugin, includes, styles, Gemfile) live here in
+# .github/docs-site/, so docs/ holds only the pages. Build and preview with build.sh here.
 title: hiAgent
 description: An open framework for robot agents
 # Served at https://<owner>.github.io/hiAgent/. The Pages workflow passes the real base path.
@@ -45,6 +46,14 @@ callouts:
 sass:
   quiet_deps: true
   silence_deprecations: [import, global-builtin, color-functions]
+  # _sass/ (custom/custom.scss) is here, not in the source; relative to the source (docs/).
+  load_paths: [../.github/docs-site/_sass]
+
+# _plugins/ is here too; relative to where jekyll runs (the repo root, see build.sh).
+# The plugin adds this folder's _includes/ to the include paths.
+plugins_dir: .github/docs-site/_plugins
+# No .jekyll-cache/ in docs/ (the cache can only live in the source); the site builds in seconds.
+disable_disk_cache: true
 
 plugins:
   - jekyll-seo-tag
@@ -108,8 +117,6 @@ hi_i18n:
 
 # Only the docs pages are published; images come from the repo's assets/ (see hi_docs.rb).
 exclude:
-  - Gemfile
-  - Gemfile.lock
   - vendor/
   - .bundle/
   - _site/

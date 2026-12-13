@@ -2,14 +2,15 @@ name: docs
 
 # Build the docs site from docs/ (Jekyll + Just the Docs), check every internal link and
 # #anchor, and publish it to GitHub Pages from main. Pull requests build and check only.
-# Local preview: cd docs && bundle install && bundle exec jekyll serve
+# The site's config, plugin, includes and Gemfile are in .github/docs-site/, so docs/ holds only
+# the pages. Local preview: (cd .github/docs-site && bundle install) && .github/docs-site/build.sh serve
 
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "assets/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "assets/**", ".github/docs-site/**", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", "assets/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "assets/**", ".github/docs-site/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
@@ -22,16 +23,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: docs
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
           bundler-cache: true
-          working-directory: docs
+          working-directory: .github/docs-site
       - id: pages
         if: github.event_name != 'pull_request' && vars.PAGES_DEPLOY == 'true'
         uses: actions/configure-pages@v5
@@ -43,13 +41,13 @@ jobs:
           JEKYLL_ENV: production
           # Links out of docs/ go to the repo that builds the site (a fork links to itself).
           HI_DOCS_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-        run: bundle exec jekyll build --baseurl "$HI_DOCS_BASEURL"
+        run: .github/docs-site/build.sh --baseurl "$HI_DOCS_BASEURL"
       - name: Check links and anchors
-        run: ./_check_links.sh
+        run: .github/docs-site/check_links.sh
       - if: github.event_name != 'pull_request' && vars.PAGES_DEPLOY == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/_site
+          path: .github/docs-site/_site
 
   deploy:
     # Publishing needs Pages turned on (Settings > Pages > Source: GitHub Actions) and the repo

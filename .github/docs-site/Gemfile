@@ -1,5 +1,5 @@
-# The docs site (Just the Docs on Jekyll).
-#   cd docs && bundle install && bundle exec jekyll serve
+# The docs site (Just the Docs on Jekyll), built from docs/ by build.sh in this folder.
+#   cd .github/docs-site && bundle install && ./build.sh serve
 # Pages, links and images are handled by _plugins/hi_docs.rb, so no other plugins are needed.
 source "https://rubygems.org"
 

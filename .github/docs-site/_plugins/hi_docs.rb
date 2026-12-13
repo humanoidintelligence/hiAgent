@@ -181,6 +181,13 @@ end
 
 JekyllIncludeCache::Tag.prepend(HiDocs::LangCacheKey)
 
+# The site's _includes/ sits next to this plugin (.github/docs-site/), not in docs/ (the source),
+# and Jekyll only looks for includes in the source, so it is added here: after the source's own,
+# before the theme's, so components/site_nav.html still overrides the theme's.
+Jekyll::Hooks.register :site, :after_init do |site|
+  site.includes_load_paths.insert(1, File.expand_path("../_includes", __dir__))
+end
+
 # Text the theme's default layout hard-codes, set to the page's language: <html lang>, the skip
 # link, Back to top, and the sidebar title link (to that language's home page).
 Jekyll::Hooks.register :pages, :post_render do |page|
