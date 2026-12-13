@@ -1,0 +1,29 @@
+// The English | 中文 switch in the page header (_includes/header_custom.html).
+.hi-lang {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: $sp-2;
+  padding: $sp-2 $gutter-spacing-sm;
+  white-space: nowrap;
+  @include fs-3;
+
+  @include mq(md) {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+.hi-lang-current {
+  font-weight: 500;
+  color: $body-heading-color;
+}
+
+.hi-lang-sep {
+  color: $grey-dk-000;
+}
+
+// Links that shared the language line under the page title (GitHub, Changelog).
+.hi-page-links {
+  @include fs-3;
+}

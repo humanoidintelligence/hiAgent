@@ -1,0 +1,68 @@
+name: docs
+
+# Build the docs site from docs/ (Jekyll + Just the Docs), check every internal link and
+# #anchor, and publish it to GitHub Pages from main. Pull requests build and check only.
+# Local preview: cd docs && bundle install && bundle exec jekyll serve
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "assets/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs/**", "assets/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: docs
+      - id: pages
+        if: github.event_name != 'pull_request' && vars.PAGES_DEPLOY == 'true'
+        uses: actions/configure-pages@v5
+      - name: Base path
+        # The Pages base path (/hiAgent, or "" on a custom domain); _config.yml's for pull requests.
+        run: echo "HI_DOCS_BASEURL=${{ steps.pages.outputs.base_path || '/hiAgent' }}" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          JEKYLL_ENV: production
+          # Links out of docs/ go to the repo that builds the site (a fork links to itself).
+          HI_DOCS_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: bundle exec jekyll build --baseurl "$HI_DOCS_BASEURL"
+      - name: Check links and anchors
+        run: ./_check_links.sh
+      - if: github.event_name != 'pull_request' && vars.PAGES_DEPLOY == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/_site
+
+  deploy:
+    # Publishing needs Pages turned on (Settings > Pages > Source: GitHub Actions) and the repo
+    # variable PAGES_DEPLOY=true; until then every run only builds and checks links.
+    if: github.event_name != 'pull_request' && vars.PAGES_DEPLOY == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

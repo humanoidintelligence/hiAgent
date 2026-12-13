@@ -1,0 +1,119 @@
+"""End-to-end tests for the openeta agent (:mod:`hiagent.agents.openeta`).
+
+The ``echo`` backend plays the model and stub host tools play the MCP servers (a robot body and a
+perception tool), so the whole discover -> observe -> perceive -> act -> finish loop runs offline:
+no model, no robot, no network. They prove the self-contained engine drives the agent to ``finish``,
+that a ``get_observation`` image flows into a later ``camera:``/``image:`` reference, and that the
+agent builds through its own ``build``.
+"""
+from __future__ import annotations
+
+from hiagent.agents.openeta import OpenetaAgent, OpenetaConfig, build
+from hiagent.backends.model.base import Image, Text, ToolDef
+from hiagent.backends.model.echo import EchoBackend
+from hiagent.run import CodeTask, Limits, run
+from hiagent.tools.base import HostTool
+from hiagent.types import ActionSpec, EpisodeContext, Observation
+
+PNG = b"\x89PNG\r\n\x1a\n"
+SPEC = ActionSpec(size=2, low=(-1.0, -1.0), high=(1.0, 1.0), names=("dx", "dy"), description="move")
+
+
+class _StubTool(HostTool):
+    """A host tool that records its calls and returns a fixed response."""
+
+    def __init__(self, name, parts, failed=False):
+        self.definition = ToolDef(name=name, description=f"{name} tool",
+                                  input_schema={"type": "object", "properties": {}})
+        self._parts = parts
+        self._failed = failed
+        self.calls: list = []
+
+    def call(self, arguments, observation):
+        self.calls.append((arguments, observation))
+        return list(self._parts), self._failed
+
+
+class _PerceptionTool(HostTool):
+    """A perception tool whose ``image`` argument is a camera/image reference."""
+
+    def __init__(self):
+        self.definition = ToolDef(
+            name="segment", description="Segment an object.",
+            input_schema={"type": "object",
+                          "properties": {"image": {"format": "image"}, "label": {"type": "string"}}})
+        self.resolved: list = []
+
+    def call(self, arguments, observation):
+        from hiagent.tools.mcp import resolve_image
+        ref = resolve_image(arguments["image"], observation)
+        self.resolved.append(ref)
+        return [Text(f"segmented {arguments['label']}")], False
+
+
+def _tools():
+    describe = _StubTool("describe_robot", [Text('{"cameras":["front"],"action_mode":"delta"}')])
+    observe = _StubTool("get_observation", [Text("scene"), Image(PNG, "image/png")])
+    send = _StubTool("send_actions", [Text("executed 1 action")])
+    segment = _PerceptionTool()
+    return describe, observe, send, segment
+
+
+def _script():
+    """A responder that walks describe -> observe -> segment(camera:front) -> send -> finish."""
+    steps = [
+        ("describe_robot", {}),
+        ("get_observation", {}),
+        ("segment", {"image": "camera:front", "label": "cup"}),
+        ("send_actions", {"mode": "delta", "actions": [[0.1, 0.1]]}),
+        ("finish", {"summary": "done", "outcome": "success"}),
+    ]
+    it = iter(steps)
+
+    def responder(session):
+        name, args = next(it)
+        return session.new_call(name, args)
+
+    return responder
+
+
+def test_openeta_episode_runs_discover_observe_perceive_act_finish():
+    describe, observe, send, segment = _tools()
+    agent = build(EchoBackend({"responder": _script()}))
+    ctx = EpisodeContext(action_spec=SPEC, cameras=("front",))
+    summary = agent.run_episode(ctx, bridge=None, limits=Limits(),
+                                tools=[describe, observe, send, segment])
+    assert summary["stop_reason"] == "finished"
+    assert summary["agent"] == "openeta"
+    assert summary["answer"] == "done"
+    assert summary["finish"] == {"summary": "done", "outcome": "success"}
+    # every stub tool was reached: the full discover -> observe -> perceive -> act loop ran
+    assert describe.calls and observe.calls and send.calls
+    # the segment call resolved the live get_observation image, not an empty frame
+    assert segment.resolved and segment.resolved[0].startswith("data:image/png;base64,")
+
+
+class _Bridge:
+    def observe(self):
+        return Observation(instruction="pick up the cup")
+
+    def done(self):
+        return False
+
+
+def test_run_drives_openeta_with_a_bridge():
+    describe, observe, send, segment = _tools()
+    agent = build(EchoBackend({"responder": _script()}))
+    ctx = EpisodeContext(action_spec=SPEC, cameras=("front",))
+    task = CodeTask(context=ctx, bridge=_Bridge(), episode_id="ep1")
+    result = run(task, agent=agent, backend="echo", tools=[describe, observe, send, segment])
+    assert result.stop_reason == "finished"
+    assert result.answer == "done"
+    assert result.steps == 5  # four MCP calls plus finish
+
+
+def test_build_returns_self_contained_engine():
+    agent = build(EchoBackend({"responder": _script()}))
+    assert isinstance(agent, OpenetaAgent)
+    assert isinstance(agent.config, OpenetaConfig)
+    assert "describe_robot" in agent.prompt

@@ -1,0 +1,22 @@
+{%- comment -%}
+  Just the Docs 0.12 components/site_nav.html, with one change: only pages in the current page's
+  language (page.lang, set by _plugins/hi_docs.rb) are listed. The theme caches this include
+  (include_cached); the plugin makes the language part of the cache key, so each language gets its
+  own copy. The theme's external-link and collection parts are dropped: this site uses neither.
+{%- endcomment -%}
+{%- assign hi_nav_pages = site.html_pages | where: "lang", page.lang -%}
+
+<nav aria-label="{% if page.lang == 'zh-CN' %}主导航{% else %}Main{% endif %}" id="site-nav" class="site-nav">
+  {% assign pages_top_size = hi_nav_pages
+        | where_exp:"item", "item.title != nil"
+        | where_exp:"item", "item.parent == nil"
+        | where_exp:"item", "item.nav_exclude != true"
+        | size %}
+  {% if pages_top_size > 0 %}
+    {% include components/nav/pages.html pages=hi_nav_pages all=include.all %}
+  {% endif %}
+</nav>
+
+{% if site.nav_error_report %}
+{{ nav_error_report }}
+{%- endif %}

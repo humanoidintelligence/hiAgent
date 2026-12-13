@@ -1,0 +1,5 @@
+# The sdist carries examples/ (copy-and-run configs and scripts, loaded by path:
+# the hiBench glue under examples/benchmark/ and custom_agent_eval/);
+# the wheel holds only src/hiagent.
+graft examples
+global-exclude __pycache__ *.py[cod] .DS_Store

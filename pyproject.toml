@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hiagent"
+version = "0.0.1"
+description = "An open framework for robot agents."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [
+    { name = "Peng Li" },
+    { name = "Yifei Zhang" },
+    { name = "Xipeng Qiu" },
+]
+keywords = ["agent", "workflow", "llm", "mcp", "claude-code", "codex", "gemini-cli"]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.scripts]
+hiagent = "hiagent.cli:main"
+
+[project.optional-dependencies]
+claude = ["anthropic>=0.125,<1"]
+# api: the OpenAI-compatible backend (OpenAI, DashScope/百炼 Qwen, vLLM) talks REST over httpx.
+openai = ["httpx>=0.27"]
+mcp = ["mcp>=2.3; python_version >= '3.10'"]
+# hirobot[mcp]: the hiBench glue (examples/benchmark/hibench_policy.py) serves the evaluator over MCP
+# with hirobot.mcp.start_mcp + CallerThreadExecutor in remote mode (both appear in hiRobot 0.0.15).
+# The floor is 0.0.16: the sim episode test (tests/test_sim_episode.py) drives the MCP tools
+# move_to_pose and check_reachable, which first ship in hiRobot 0.0.16 (absent through 0.0.15), and
+# the test asserts move_to_pose is served rather than skipping. The core has no hibench dependency;
+# the glue imports hibench itself (it is loaded in a bench env that has hibench installed).
+bench = ["hirobot[mcp]>=0.0.16"]
+dev = ["pytest>=7.0", "ruff>=0.4", "anthropic>=0.125,<1", "httpx>=0.27", "mcp>=2.3; python_version >= '3.10'", "uvicorn", "hirobot[mcp]>=0.0.16"]
+
+[project.urls]
+Homepage = "https://github.com/humanoidintelligence/hiAgent"
+Repository = "https://github.com/humanoidintelligence/hiAgent"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"hiagent.agents.tool_calls" = ["*.txt"]
+"hiagent.agents.rpent" = ["*.txt"]
+"hiagent.agents.code_writes" = ["*.txt"]
+"hiagent.agents.shell_runs" = ["*.txt"]
+"hiagent.agents.cap_x" = ["*.txt"]
+"hiagent.agents.gpt_as_policy" = ["*.txt"]
+"hiagent.agents.pyrua_lean" = ["*.txt"]
+"hiagent.agents.hexashell" = ["*.txt"]
+"hiagent.agents.fast_rua" = ["*.txt"]
+"hiagent.agents.uni_robot_agent" = ["*.txt"]
+"hiagent.agents.roboharness" = ["*.txt"]
+"hiagent.agents.openeta" = ["*.txt"]
+"hiagent.agents.roborsi" = ["*.txt"]
+"hiagent.agents.zetta" = ["*.txt"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["references", ".git", "*.egg-info", "build", "dist", ".venv"]

@@ -1,0 +1,115 @@
+# hiAgent docs site: Just the Docs on Jekyll, built from docs/ only.
+# Preview: cd docs && bundle exec jekyll serve
+title: hiAgent
+description: An open framework for robot agents
+# Served at https://<owner>.github.io/hiAgent/. The Pages workflow passes the real base path.
+baseurl: /hiAgent
+url: https://humanoidintelligence.github.io
+theme: just-the-docs
+
+# Links that leave docs/ (README, CHANGELOG, examples/, src/) go to this repo on GitHub
+# (_plugins/hi_docs.rb). The workflow overrides it with HI_DOCS_REPO_URL, the repo it runs in.
+repo_url: https://github.com/humanoidintelligence/hiAgent
+repo_branch: main
+
+aux_links:
+  GitHub: https://github.com/humanoidintelligence/hiAgent
+aux_links_new_tab: true
+
+search_enabled: true
+search:
+  heading_level: 3
+  previews: 2
+heading_anchors: true
+back_to_top: true
+# English and Chinese versions of these and the footer text: hi_i18n below.
+back_to_top_text: Back to top
+
+# GitHub-flavoured markdown. kramdown-parser-gfm makes heading ids the way GitHub does
+# (lower case, punctuation dropped, spaces to -, Chinese kept), so #anchors written for GitHub work.
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+  auto_ids: true
+  syntax_highlighter: rouge
+
+# GitHub alerts (> [!TIP]) are turned into these callouts by _plugins/hi_docs.rb.
+callouts:
+  note: {title: Note, color: blue}
+  tip: {title: Tip, color: green}
+  warning: {title: Warning, color: red}
+
+# Just the Docs 0.12 still uses Sass @import and old colour functions; Dart Sass warns about
+# them on every build. They are the theme's, not ours, so they are silenced here.
+sass:
+  quiet_deps: true
+  silence_deprecations: [import, global-builtin, color-functions]
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-include-cache
+
+# Navigation. The .md files keep no front matter (GitHub would show it as a table at the top),
+# so titles and order are set here. Every .md is a page (_plugins/hi_docs.rb). hiAgent's docs/
+# is flat (no subdirectories), so there are no has_children grouping pages.
+defaults:
+  # The docs show {{ }} in code, so Liquid stays off in the .md pages.
+  - scope: {path: "*.md"}
+    values: {layout: default, render_with_liquid: false}
+  - scope: {path: "index.md"}
+    values: {title: Home, nav_order: 1, permalink: /}
+  - scope: {path: "architecture.md"}
+    values: {title: Architecture, nav_order: 2}
+  - scope: {path: "agents.md"}
+    values: {title: Agents, nav_order: 3}
+  - scope: {path: "api.md"}
+    values: {title: API reference, nav_order: 4}
+  - scope: {path: "custom-agent.md"}
+    values: {title: Writing your own agent, nav_order: 5}
+  # The Chinese pages: the same tree, shown on its own when reading a Chinese page (the sidebar
+  # lists one language).
+  - scope: {path: "index.zh-CN.md"}
+    values: {title: 首页, nav_order: 1, permalink: /zh-CN/}
+  - scope: {path: "architecture.zh-CN.md"}
+    values: {title: 架构, nav_order: 2}
+  - scope: {path: "agents.zh-CN.md"}
+    values: {title: agent, nav_order: 3}
+  - scope: {path: "api.zh-CN.md"}
+    values: {title: API 参考, nav_order: 4}
+  - scope: {path: "custom-agent.zh-CN.md"}
+    values: {title: 写你自己的 agent, nav_order: 5}
+
+# Text the theme shows around the page, per language (page.lang, set by _plugins/hi_docs.rb from
+# the .zh-CN.md suffix). Used by _includes/*_custom.html and the plugin.
+hi_i18n:
+  en:
+    html_lang: en-US
+    home: /
+    description: An open framework for robot agents
+    search: Search hiAgent
+    no_results: No results found
+    toc: Table of contents
+    skip: Skip to main content
+    back_to_top: Back to top
+    footer: "hiAgent, the Humanoid Intelligence Team. These pages are built from the repository's docs/ folder."
+    theme_credit: 'This site uses <a href="https://github.com/just-the-docs/just-the-docs">Just the Docs</a>, a documentation theme for Jekyll.'
+  zh-CN:
+    html_lang: zh-CN
+    home: /zh-CN/
+    description: 面向机器人 agent 的开放框架
+    search: 搜索 hiAgent
+    no_results: 没有找到结果
+    toc: 目录
+    skip: 跳到正文
+    back_to_top: 回到顶部
+    footer: "hiAgent，Humanoid Intelligence 团队。本站由仓库的 docs/ 目录生成。"
+    theme_credit: '本站使用 Jekyll 文档主题 <a href="https://github.com/just-the-docs/just-the-docs">Just the Docs</a>。'
+
+# Only the docs pages are published; images come from the repo's assets/ (see hi_docs.rb).
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor/
+  - .bundle/
+  - _site/

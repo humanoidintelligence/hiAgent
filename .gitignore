@@ -1,0 +1,96 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+
+# Model weights & checkpoints
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.engine
+*.safetensors
+checkpoints/
+weights/
+
+# External reference checkouts (sglang, RLinf, GR00T/openpi/lerobot/starVLA symlinks)
+references/
+
+# Logs & runtime artifacts
+*.log
+logs/
+outputs/
+runs/
+MUJOCO_LOG.TXT
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+.DS_Store
+.sii/
+
+# Environment files
+.env
+
+# scratch/ is tracked: dev scripts, notes, diagrams, images, videos (svg/png/mp4/...).
+# Only scratch/_local/ is ignored: run output, logs, big or generated data.
+# `!scratch/**` overrides the global patterns above (*.mp4, *.log, *.pt, logs/, ...).
+!scratch/**
+scratch/_local/*
+!scratch/_local/.gitkeep
+scratch/**/__pycache__/
+scratch/**/*.swp
+scratch/**/.DS_Store
+
+# Caches
+cache/
+
+# Agent memory (local notes mirrored from ~/.claude; not source)
+/memory/
+
+# Claude Code: only the dev rules and the leader's subagents are tracked
+.claude/*
+!.claude/rules/
+!.claude/agents/
+
+# LaTeX build output of the report (sources and figures/*.pdf stay tracked)
+docs-dev/report/*.aux
+docs-dev/report/*.bbl
+docs-dev/report/*.blg
+docs-dev/report/*.fdb_latexmk
+docs-dev/report/*.fls
+docs-dev/report/*.out
+docs-dev/report/*.synctex.gz
+docs-dev/report/*.maf
+docs-dev/report/*.mtc*
+docs-dev/report/paper.pdf
+
+# Jekyll docs site build artifacts (docs/, Just the Docs)
+docs/_site/
+docs/vendor/
+docs/.bundle/
+docs/.jekyll-cache/

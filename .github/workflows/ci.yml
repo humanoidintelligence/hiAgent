@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.4"
+      # Rules are in pyproject.toml ([tool.ruff]).
+      - run: ruff check .
+
+  test:
+    name: test (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          # hirobot is published to its GitHub repo, not PyPI, so the [dev] extra
+          # (hirobot[mcp]>=0.0.16) cannot resolve it from PyPI; install it from the tag first.
+          pip install "hirobot[mcp] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.16"
+          pip install -e ".[dev]"
+      - run: python -m pytest -q -rs
+
+  examples:
+    # Load each example once, offline (§8 of the team conventions). No model,
+    # GPU or robot: the launcher only parses args here, and the custom agent is
+    # imported and its AgentSpec resolved.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # hirobot is on its GitHub repo, not PyPI (see the test job); install it before the extra.
+      - run: pip install "hirobot[mcp] @ git+https://github.com/humanoidintelligence/hiRobot@v0.0.16"
+      - run: pip install -e ".[dev]"
+      - name: Dry-run the parallel eval launcher
+        run: python examples/libero_eval/launch.py --help
+      - name: Import the custom agent and resolve its AgentSpec
+        run: |
+          python -c "from hiagent.agents import AgentSpec; \
+          import examples.custom_agent_eval.my_agent as m; \
+          assert isinstance(m.SPEC, AgentSpec), type(m.SPEC); \
+          print('custom agent:', m.SPEC.name)"
+
+  package:
+    # Build the sdist and wheel and import the wheel outside the source tree.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - name: Install the wheel and import it
+        working-directory: /tmp
+        run: |
+          pip install "$GITHUB_WORKSPACE"/dist/*.whl
+          python -c "import hiagent; assert 'site-packages' in hiagent.__file__; print(hiagent.__version__)"

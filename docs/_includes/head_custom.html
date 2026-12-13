@@ -1,0 +1,20 @@
+{%- comment -%}
+  The other-language version of this page, for search engines, and the theme's hard-coded
+  "No results found" search message in the page's language.
+{%- endcomment -%}
+{%- if page.lang_alt_exact -%}
+<link rel="alternate" hreflang="{% if page.lang == 'zh-CN' %}en{% else %}zh-CN{% endif %}" href="{{ page.lang_alt_url | absolute_url }}">
+{%- endif %}
+{%- assign hi_text = site.hi_i18n[page.lang] -%}
+{%- if hi_text and page.lang != "en" %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var results = document.getElementById('search-results');
+    if (!results) return;
+    new MutationObserver(function () {
+      var none = results.querySelector('.search-no-result');
+      if (none) none.textContent = {{ hi_text.no_results | jsonify }};
+    }).observe(results, { childList: true });
+  });
+</script>
+{%- endif %}

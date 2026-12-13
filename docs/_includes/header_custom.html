@@ -1,0 +1,35 @@
+{%- comment -%}
+  The English | 中文 switch in the page header. lang_alt_url is the same page in the other
+  language, or that language's home page (_plugins/hi_docs.rb). hi_anchor_map pairs this page's
+  heading ids with the other page's, so the #anchor in the address follows the switch; an anchor
+  with no pair goes to the top of the page.
+{%- endcomment -%}
+{%- if page.lang_alt_url -%}
+{%- assign hi_alt = page.lang_alt_url | relative_url -%}
+<nav class="hi-lang" aria-label="{% if page.lang == 'zh-CN' %}语言{% else %}Language{% endif %}">
+  {%- if page.lang == "zh-CN" %}
+  <a href="{{ hi_alt }}" hreflang="en" lang="en" class="hi-lang-link" data-hi-lang-switch>English</a>
+  <span class="hi-lang-sep" aria-hidden="true">|</span>
+  <span class="hi-lang-current" aria-current="true">中文</span>
+  {%- else %}
+  <span class="hi-lang-current" aria-current="true">English</span>
+  <span class="hi-lang-sep" aria-hidden="true">|</span>
+  <a href="{{ hi_alt }}" hreflang="zh-CN" lang="zh-CN" class="hi-lang-link" data-hi-lang-switch>中文</a>
+  {%- endif %}
+</nav>
+{%- if page.lang_alt_exact and page.hi_anchor_map.size > 0 %}
+<script>
+  (function () {
+    var map = {{ page.hi_anchor_map | jsonify }};
+    var link = document.querySelector('[data-hi-lang-switch]');
+    var base = link.getAttribute('href');
+    function update() {
+      var id = decodeURIComponent(location.hash.slice(1));
+      link.setAttribute('href', map[id] ? base + '#' + encodeURIComponent(map[id]) : base);
+    }
+    update();
+    window.addEventListener('hashchange', update);
+  })();
+</script>
+{%- endif -%}
+{%- endif -%}
