@@ -1,8 +1,8 @@
-# hiAgent：面向机器人 agent 的开放框架
+# hiAgent：面向机器人 agent 的统一、模块化框架
 
 [English](./index.md) | **简体中文** · [GitHub](https://github.com/humanoidintelligence/hiAgent)
 
-hiAgent 是**开放的机器人智能体框架**。它是把 hi 系列整合起来的上层：让机器人智能体可定义、可运行、可替换——持有循环、一个工作区和一个沙箱，接下一个任务交给模型，驱动它跑到结束，正如 `transformers` 把众多预训练模型收拢到一个库之后。模型借以行动的一切——机器人、全身控制、VLA 模型、感知与抓取——都是经 [MCP](https://modelcontextprotocol.io) 够到的工具，由 hi 系列底层框架提供。hiAgent 本身不认识任何机器人、任何模型。
+hiAgent 是**统一、模块化的机器人智能体框架**。它是把 hi 系列整合起来的上层：让机器人智能体可定义、可运行、可替换——持有循环、一个工作区和一个沙箱，接下一个任务交给模型，驱动它跑到结束，正如 `transformers` 把众多预训练模型收拢到一个库之后。模型借以行动的一切——机器人、全身控制、VLA 模型、感知与抓取——都是经 [MCP](https://modelcontextprotocol.io) 够到的工具，由 hi 系列底层框架提供。hiAgent 本身不认识任何机器人、任何模型。
 
 ![hiAgent 架构：一次 run() 调用接收任务、工具、工作区与预算，返回 RunResult；内部是 backend、agent、workspace 三层，机器人、工具与 VLA 模型都经 MCP 够到。](../assets/architecture.png)
 

@@ -132,6 +132,19 @@ unchanged. To fan a suite across GPUs, use [`examples/benchmark/launch.py`](../e
 The score is hiBench's referee verdict. The agent's self-report is recorded alongside but does not
 count.
 
+**Action mode on LIBERO (comparability).** A discover-first agent (`rpent`, `openeta`, `roborsi`,
+`zetta`, `uni_robot_agent`, `gpt_as_policy`) reads the body from `describe_robot` and uses whatever
+action modes it is served. On a LIBERO robot that exposes `move_to_pose` (hiBench's absolute-pose
+`cartesian` mode), these agents drive it in absolute `cartesian`, not LIBERO's native
+`cartesian_delta` — and each `move_to_pose` tick sends one `CARTESIAN` action, costing one step of the
+LIBERO budget. Results from a run that used it are **not directly comparable** to delta-only runs.
+hiBench records this: each episode's `action_modes` and the result file's top-level union list a
+`move_to_pose` run as `"cartesian"` (hiBench prints `action modes: …` at the end of `hibench run`),
+so a run's modes are visible after the fact. hiAgent itself emits no action-mode record — this lives
+entirely in hiBench's results. To keep a run comparable to older delta-only numbers, the body must not
+serve `move_to_pose` (an hiRobot/hiBench-side choice; hiAgent has no per-agent switch to suppress a
+served mode).
+
 ## 6. Run identity: `config_hash` and `run_spec`
 
 Every `RunResult` carries a deterministic `config_hash` (and `run_spec` with `agent`, `model`,

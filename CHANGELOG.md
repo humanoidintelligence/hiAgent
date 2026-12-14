@@ -5,6 +5,21 @@ User-facing changes in each hiAgent release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.2] - 2026-12-14
+
+Documentation release; no API change.
+
+### Changed
+
+- Tagline is now "A Unified Modular Framework for Robot Agents".
+- README links the new companion [hiLLM](https://github.com/humanoidintelligence/hiLLM),
+  which serves robot LLMs (models that output code or tool calls) as OpenAI-compatible
+  endpoints that the `api` backend connects to. OpenETA's ETA0 is now listed as served by
+  hiLLM, with a hiAgent recipe planned, instead of under the hiVLA / hiBench lane.
+- Docs: on a LIBERO robot that serves `move_to_pose`, discover-first agents drive it in
+  absolute `cartesian` rather than `cartesian_delta`, so those runs are not directly
+  comparable to delta-only runs.
+
 ## [0.0.1] - 2026-12-13
 
 First public release. One `run(...)` call drives any registered agent to the end
@@ -34,4 +49,5 @@ change incompatibly before 0.1.0.
   loaded by file path (`--policy <checkout>/examples/benchmark/hibench_policy.py:HiAgentPolicy`),
   and the core imports no `hibench`.
 
+[0.0.2]: https://github.com/humanoidintelligence/hiAgent/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiAgent/releases/tag/v0.0.1

@@ -124,6 +124,16 @@ endpoint=…`。`-p agent=` 和 `--agent` 接受同样的三种形式，hiBench 
 
 成绩以 hiBench 裁判结论为准。agent 的自报记在一旁、不计分。
 
+**LIBERO 上的动作模式（可比性）。** discover-first 的 agent（`rpent`、`openeta`、`roborsi`、`zetta`、
+`uni_robot_agent`、`gpt_as_policy`）从 `describe_robot` 读本体，机体 serve 什么动作模式就用什么。在 LIBERO
+上，当机体暴露 `move_to_pose`（hiBench 的绝对位姿 `cartesian` 模式）时，这些 agent 会用绝对 `cartesian`，
+而不是 LIBERO 原生的 `cartesian_delta`——而且 `move_to_pose` 每个 tick 发一次 `CARTESIAN` 动作，每次都算
+一步 LIBERO 预算。用了它的运行与纯 delta 的运行**不直接可比**。hiBench 会记录这点：每个 episode 的
+`action_modes`、以及结果文件顶层的并集，都会把用了 `move_to_pose` 的运行记为 `"cartesian"`（`hibench run`
+结束时打印一行 `action modes: …`），所以某次运行用没用它事后看得到。hiAgent 自己不产出任何动作模式记录——这
+完全在 hiBench 的结果里。要让一次运行和老的纯 delta 数字可比，就得让机体不 serve `move_to_pose`（这是
+hiRobot/hiBench 侧的选择；hiAgent 没有按 agent 关掉某个已 serve 模式的开关）。
+
 ## 6. 运行身份：`config_hash` 和 `run_spec`
 
 每个 `RunResult` 都带一个确定性的 `config_hash`（以及 `run_spec`，含 `agent`、`model`、`hiagent_version`、

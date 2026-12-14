@@ -1,4 +1,4 @@
-# 👋 hiAgent：开放的机器人智能体框架
+# 👋 hiAgent：统一、模块化的机器人智能体框架
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 
 [English](./README.md) | **简体中文** · **文档：**[架构](docs/architecture.zh-CN.md) · [agent](docs/agents.zh-CN.md) · [API 参考](docs/api.zh-CN.md)
 
-**配套项目：**[hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiApp](https://github.com/humanoidintelligence/hiApp)
+**配套项目：**[hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiLLM](https://github.com/humanoidintelligence/hiLLM) · [hiApp](https://github.com/humanoidintelligence/hiApp)
 
 <!-- agents-gallery:start -->
 
@@ -44,7 +44,7 @@
 
 ## 简介
 
-hiAgent 是**开放的机器人智能体框架**。它是把 hi 系列整合起来的上层：让机器人智能体可定义、可运行、可替换——持有循环、一个工作区和一个沙箱，接下一个任务交给模型，驱动它跑到结束，正如 `transformers` 把众多预训练模型收拢到一个库之后。模型借以行动的一切——机器人、全身控制、VLA 模型、感知与抓取——都是经 [MCP](https://modelcontextprotocol.io) 够到的工具，由 hi 系列底层框架（[hiRobot](https://github.com/humanoidintelligence/hiRobot)、[hiWBC](https://github.com/humanoidintelligence/hiWBC)、[hiVLA](https://github.com/humanoidintelligence/hiVLA)、[hiTool](https://github.com/humanoidintelligence/hiTool)）提供。hiAgent 本身不认识任何机器人、任何模型。
+hiAgent 是**统一、模块化的机器人智能体框架**。它是把 hi 系列整合起来的上层：让机器人智能体可定义、可运行、可替换——持有循环、一个工作区和一个沙箱，接下一个任务交给模型，驱动它跑到结束，正如 `transformers` 把众多预训练模型收拢到一个库之后。模型借以行动的一切——机器人、全身控制、VLA 模型、感知与抓取——都是经 [MCP](https://modelcontextprotocol.io) 够到的工具，由 hi 系列底层框架（[hiRobot](https://github.com/humanoidintelligence/hiRobot)、[hiWBC](https://github.com/humanoidintelligence/hiWBC)、[hiVLA](https://github.com/humanoidintelligence/hiVLA)、[hiTool](https://github.com/humanoidintelligence/hiTool)）提供。hiAgent 本身不认识任何机器人、任何模型。
 
 机器人智能体形态各异：有的一次只调一个工具，有的每步写一段 Python cell，有的作为完整的 coding agent 在 shell 里运行。每一种通常都自带循环、自带模型接线、自带一套工作区的想法，于是比较两个 agent、或把一个 agent 换到另一个模型上，都意味着重写胶水代码。hiAgent 把这层胶水标准化：
 
@@ -79,7 +79,7 @@ URL——换其中任意一个,另外两个都不用动。下面是各个接口�
 
 ## 支持的 backend 与 MCP 服务
 
-- **模型 backend**(由 `backend=` 选定、`create_backend` 构建):`claude`(Anthropic Messages API,`hiagent[claude]`)、`api`(任意 OpenAI 兼容端点——OpenAI、DashScope / 百炼 Qwen、自建 vLLM / sglang;`hiagent[openai]`)、`codex`(经 Codex CLI app-server 的 GPT)、`echo`(一个 Python 函数,供测试)。**状态**:`api` 已在 Qwen + LIBERO 上端到端;其余由离线测试覆盖,`claude` 网关路径已走通。
+- **模型 backend**(由 `backend=` 选定、`create_backend` 构建):`claude`(Anthropic Messages API,`hiagent[claude]`)、`api`(任意 OpenAI 兼容端点——OpenAI、DashScope / 百炼 Qwen、自建 vLLM / sglang,或 [hiLLM](https://github.com/humanoidintelligence/hiLLM) 提供的机器人 LLM 端点;`hiagent[openai]`)、`codex`(经 Codex CLI app-server 的 GPT)、`echo`(一个 Python 函数,供测试)。**状态**:`api` 已在 Qwen + LIBERO 上端到端;其余由离线测试覆盖,`claude` 网关路径已走通。
 - **MCP 服务**——agent 可驱动,hiAgent 一个都不 import、只经 MCP 去连(`hiagent[mcp]`):[hiRobot](https://github.com/humanoidintelligence/hiRobot)(按类别分的机器人执行——观测、执行、技能、episode——安全检查留在 hiRobot)、[hiTool](https://github.com/humanoidintelligence/hiTool)(只读的感知与规划,如 `segment`、`detect_grasps`;`:8765/mcp`)、[hiVLA](https://github.com/humanoidintelligence/hiVLA)(`predict_actions`,交回一个 VLA 动作块供 agent 审;`:8766/mcp`)。**状态**:hiRobot 在远程 LIBERO 评测中用过;hiTool、hiVLA 有连接器与离线测试。
 - **agent**:registry 里共十四个,都在每个 backend 上跑;`hiagent agents` 会列出每个及其 wired/stub 状态。按模型如何行动分组的完整清单见下面的[支持的 agent](#支持的-agent)。
 
@@ -95,7 +95,7 @@ URL——换其中任意一个,另外两个都不用动。下面是各个接口�
 
 \* 登记为 stub：引擎和 prompt 离线能跑，但忠实复现需要 hi 栈还没有的能力——`roborsi` 要工具名对齐加重型感知 server，`zetta` 要一个执行中 critic 的中断 hook。
 
-`rpent` 是"移植配方"的范例；上面每个 agent 都是同一套引擎上的自包含文件夹，只在 prompt 和工具选择上不同。三个写代码配方（`pyrua_lean`、`hexashell`、`fast_rua`）是 PyRUA-Lean → HexaShell → Fast-RUA 一脉，共用 hiAgent 的 cell 引擎。有两类项目这里**刻意不**做成 agent：PyRUA-REAL（两个角色互发消息的多 agent RSI 循环）要等 hiAgent 有了多 agent 方法，而直接吐动作的策略模型（pear、Show-Harness、OpenETA 的 ETA0）归 hiVLA / hiBench 车道、不做 agent。各个 agent、registry，以及怎么写一个，都在 [docs/agents.zh-CN.md](docs/agents.zh-CN.md)。
+`rpent` 是"移植配方"的范例；上面每个 agent 都是同一套引擎上的自包含文件夹，只在 prompt 和工具选择上不同。三个写代码配方（`pyrua_lean`、`hexashell`、`fast_rua`）是 PyRUA-Lean → HexaShell → Fast-RUA 一脉，共用 hiAgent 的 cell 引擎。有两类项目这里**刻意不**做成 agent：PyRUA-REAL（两个角色互发消息的多 agent RSI 循环）要等 hiAgent 有了多 agent 方法，而直接吐数值动作块的策略模型（pear、Show-Harness）归 hiVLA / hiBench 车道、不做 agent。OpenETA 的 ETA0 每轮在回复里写一个动作，由 [hiLLM](https://github.com/humanoidintelligence/hiLLM) 提供端点，对应的 hiAgent 配方在计划中。各个 agent、registry，以及怎么写一个，都在 [docs/agents.zh-CN.md](docs/agents.zh-CN.md)。
 
 ## 仓库结构
 
@@ -184,7 +184,7 @@ print(result.answer, result.stop_reason, result.usage)
 
 ```bibtex
 @misc{hiagent,
-  title  = {hiAgent: An Open Framework for Robot Agents},
+  title  = {hiAgent: A Unified Modular Framework for Robot Agents},
   author = {Li, Peng and Zhang, Yifei and Qiu, Xipeng},
   year   = {2026},
   url    = {https://github.com/humanoidintelligence/hiAgent}

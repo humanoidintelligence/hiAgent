@@ -2,7 +2,7 @@
 # The site's own files (this config, the plugin, includes, styles, Gemfile) live here in
 # .github/docs-site/, so docs/ holds only the pages. Build and preview with build.sh here.
 title: hiAgent
-description: An open framework for robot agents
+description: A unified, modular framework for robot agents
 # Served at https://<owner>.github.io/hiAgent/. The Pages workflow passes the real base path.
 baseurl: /hiAgent
 url: https://humanoidintelligence.github.io
@@ -95,7 +95,7 @@ hi_i18n:
   en:
     html_lang: en-US
     home: /
-    description: An open framework for robot agents
+    description: A unified, modular framework for robot agents
     search: Search hiAgent
     no_results: No results found
     toc: Table of contents

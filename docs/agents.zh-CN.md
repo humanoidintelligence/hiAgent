@@ -21,12 +21,14 @@ agent 按模型如何够到工具大致分成下面三类。这种分组（有�
 
 每行第一个之后的都是**移植配方**——把一个外部 robot-use 项目的 prompt 和控制模式搬到 hiAgent 自己的引擎上，每个都是照 `rpent` 的自包含副本，不是依赖、也不是子进程。`uni_robot_agent`（uni-robot-agent 的 Clean 基线）、`pyrua_lean`、`hexashell`、`fast_rua`（PyRUA-Lean → HexaShell → Fast-RUA 这条写代码一脉，共用 hiAgent 的 cell 引擎）和 `roboharness`（RoboHarness 的工作区配方）都离线端到端能跑。标 \* 的三个登记为 **stub**（`wired=False`）：引擎和 prompt 离线能跑，但忠实复现还卡在 hi 栈缺口上——`openeta`（stage-2）和 `roborsi` 要工具名对齐加重型感知 server，`zetta` 要一个执行中 critic 的中断 hook（它 RPent 一脉的基础配方已就位，定义它的进化层还没有）。`hiagent agents` 会打印每个 agent 的 wired/stub 状态。
 
-有两类项目这里**刻意不**做成 agent。PyRUA-REAL 是两个角色（Researcher + Engineer）互发消息的多 agent RSI 循环，要等 hiAgent 有了多 agent 方法。直接吐动作的策略/VLA 模型——pear（JSON 增量动作）、Show-Harness（离散动作 token）、OpenETA 的 ETA0 `main`（开源权重 27B）——不是"模型够到工具"，归 hiVLA / hiBench 车道（放在 `predict_actions` 后面、当 solver 评测），和任何已发布策略权重的处理一致。
+有两类项目这里**刻意不**做成 agent。PyRUA-REAL 是两个角色（Researcher + Engineer）互发消息的多 agent RSI 循环，要等 hiAgent 有了多 agent 方法。直接吐动作的策略/VLA 模型——pear（JSON 增量动作）、Show-Harness（离散动作 token）——不是"模型够到工具"，归 hiVLA / hiBench 车道（放在 `predict_actions` 后面、当 solver 评测），和任何已发布策略权重的处理一致。OpenETA 的 ETA0 `main`（开源权重 27B）每轮在回复里写一个动作、不是数值动作块，端点由 [hiLLM](https://github.com/humanoidintelligence/hiLLM) 提供，对应的 hiAgent 配方在计划中。
 
 - **每步一次工具调用——`tool_calls`。** 模型靠一次调一个 **MCP 工具**（`describe_robot`、`get_observation`、`send_actions`、感知）来驱动机器人，没有动作向量契约。一旦本体与感知都是 MCP server，这就是 hi 栈上一个智能体的原生形态。内置两个 agent：
   - `tool_calls`（`agents/tool_calls/`）：`ToolCallsAgent` 配一段通用、与具体配方无关的默认 prompt（调手上的工具直到 `finish`）。
   - `rpent`（`agents/rpent/`）：同一引擎配 RPent 的 discover-first prompt，自带一份独立副本。
   - `gpt_as_policy`（`agents/gpt_as_policy/`）：VLA 提案闭环。模型先观测，向 hiVLA 的 `predict_actions` 要一个 action chunk，审核它，再经 hiRobot 的 `send_actions` 执行或重新要——模型就是那个为 VLA 产出把关的 policy。自带一份引擎副本；经 `hiagent.tools.hivla` 配一个 hiVLA server。
+
+  因为是 discover-first，它们用 `describe_robot` 报出来的任意动作模式。在 serve 了 `move_to_pose` 的 LIBERO 机体上，它们会用绝对 `cartesian`（而非原生 `cartesian_delta`），这会改变步数预算和可比性；见 [custom-agent.md](custom-agent.zh-CN.md) 的「LIBERO 上的动作模式」。
 - **每步一段 Python cell——`code_writes`。** 模型每步写一段 Python cell；cell 在受限内核里跑（`agents/code_writes/`、`sandbox/`），其 `robot` 代理把调用经任务的 `Bridge` 转发。内置两个 agent：
   - `code_writes`（`agents/code_writes/`）：一段通用的写 cell 默认 prompt。
   - `cap_x`（`agents/cap_x/`）：同一引擎配 Code-as-Policies prompt——每步写一段 Python cell，组合机器人与感知原语，运行时发现本体，而不硬编码相机名或动作布局。自带一份引擎副本。（只接 base CaP recipe；CaP-Agent0 的视觉 diff / 技能蒸馏 / ensemble 暂不接。）

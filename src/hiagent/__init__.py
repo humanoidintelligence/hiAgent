@@ -6,4 +6,4 @@ Each runs on a backend (``claude``, ``codex``, ``api``, ``echo``). See :mod:`hia
 registry and :mod:`hiagent.run` for the entry point.
 """
 
-__version__ = "0.0.1"
+__version__ = "0.0.2"

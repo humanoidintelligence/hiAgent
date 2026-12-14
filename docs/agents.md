@@ -42,10 +42,11 @@ not). `hiagent agents` prints each agent's wired/stub state.
 Two kinds of project are deliberately **not** agents here. PyRUA-REAL is a
 two-role (Researcher + Engineer) multi-agent RSI loop; it waits on a multi-agent
 method hiAgent does not have yet. Policy/VLA models that emit actions directly —
-pear (JSON action deltas), Show-Harness (discrete action tokens), OpenETA's ETA0
-`main` (open-weight 27B) — are not "a model reaching tools"; they belong in the
+pear (JSON action deltas) and Show-Harness (discrete action tokens) — are not "a model reaching tools"; they belong in the
 hiVLA / hiBench lane (served behind `predict_actions`, evaluated as solvers), the
-same call made for any released policy checkpoint.
+same call made for any released policy checkpoint. OpenETA's ETA0 `main`
+(open-weight 27B) writes one action per turn in its reply rather than a numeric
+chunk; its endpoint is served by [hiLLM](https://github.com/humanoidintelligence/hiLLM) and a hiAgent recipe for it is planned.
 
 - **One tool call per step — `tool_calls`.** The model drives the robot by
   calling **MCP tools** (`describe_robot`, `get_observation`, `send_actions`,
@@ -61,6 +62,11 @@ same call made for any released policy checkpoint.
     then executes it over hiRobot's `send_actions` or asks again — the model is
     the policy that gates a VLA's output. Its own copy of the engine; pair it with
     a hiVLA server through `hiagent.tools.hivla`.
+
+  Because these are discover-first, they use whatever action modes `describe_robot`
+  reports. On a LIBERO robot that serves `move_to_pose`, they drive it in absolute
+  `cartesian` (not native `cartesian_delta`), which changes step budget and
+  comparability; see "Action mode on LIBERO" in [custom-agent.md](custom-agent.md).
 - **A Python cell per step — `code_writes`.** The model writes a Python cell per
   step; the cell runs in a confined kernel (`agents/code_writes/`, `sandbox/`)
   and its `robot` proxy routes calls through the task's `Bridge`. Two agents ship:

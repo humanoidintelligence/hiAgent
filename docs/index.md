@@ -1,8 +1,8 @@
-# hiAgent: An Open Framework for Robot Agents
+# hiAgent: A Unified Modular Framework for Robot Agents
 
 **English** | [简体中文](./index.zh-CN.md) · [GitHub](https://github.com/humanoidintelligence/hiAgent)
 
-hiAgent is an **open framework for robot agents**. It is the umbrella layer that
+hiAgent is a **unified, modular framework for robot agents**. It is the umbrella layer that
 turns the hi stack into agents you can define, run and swap: it holds the loop, a
 workspace and a sandbox, hands a model one task, and drives it to the end — much
 as `transformers` puts many pretrained models behind one library. Everything the

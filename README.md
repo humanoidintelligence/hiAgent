@@ -1,4 +1,4 @@
-# 👋 hiAgent: An Open Framework for Robot Agents
+# 👋 hiAgent: A Unified Modular Framework for Robot Agents
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 
 **English** | [简体中文](./README.zh-CN.md) · **Docs:** [Architecture](docs/architecture.md) · [Agents](docs/agents.md) · [API reference](docs/api.md)
 
-**Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiApp](https://github.com/humanoidintelligence/hiApp)
+**Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiLLM](https://github.com/humanoidintelligence/hiLLM) · [hiApp](https://github.com/humanoidintelligence/hiApp)
 
 <!-- agents-gallery:start -->
 
@@ -44,7 +44,7 @@
 
 ## Introduction
 
-hiAgent is an **open framework for robot agents**. It is the umbrella layer that
+hiAgent is a **unified, modular framework for robot agents**. It is the umbrella layer that
 turns the hi stack into agents you can define, run and swap: it holds the loop, a
 workspace and a sandbox, hands a model one task, and drives it to the end — much
 as `transformers` puts many pretrained models behind one library. Everything the
@@ -116,7 +116,7 @@ contract and [docs/architecture.md](docs/architecture.md) for the layers.
 
 ## Supported backends and MCP services
 
-- **Model backends** (`backend=`, built by `create_backend`): `claude` (Anthropic Messages API, `hiagent[claude]`), `api` (any OpenAI-compatible endpoint — OpenAI, DashScope / 百炼 Qwen, local vLLM / sglang; `hiagent[openai]`), `codex` (GPT via the Codex CLI app-server), `echo` (a Python function, for tests). *Status:* `api` is end-to-end on Qwen over LIBERO; the rest are covered by the offline suite, with the `claude` gateway path exercised.
+- **Model backends** (`backend=`, built by `create_backend`): `claude` (Anthropic Messages API, `hiagent[claude]`), `api` (any OpenAI-compatible endpoint — OpenAI, DashScope / 百炼 Qwen, local vLLM / sglang, or the robot-LLM endpoints [hiLLM](https://github.com/humanoidintelligence/hiLLM) serves; `hiagent[openai]`), `codex` (GPT via the Codex CLI app-server), `echo` (a Python function, for tests). *Status:* `api` is end-to-end on Qwen over LIBERO; the rest are covered by the offline suite, with the `claude` gateway path exercised.
 - **MCP services** an agent drives (hiAgent imports none; it connects over MCP, `hiagent[mcp]`): [hiRobot](https://github.com/humanoidintelligence/hiRobot) (robot actuation by category — observe, act, skills, episode — safety checks stay in hiRobot), [hiTool](https://github.com/humanoidintelligence/hiTool) (read-only perception and planning, e.g. `segment`, `detect_grasps`; `:8765/mcp`), [hiVLA](https://github.com/humanoidintelligence/hiVLA) (`predict_actions`, one VLA chunk for the agent to vet; `:8766/mcp`). *Status:* hiRobot used in the remote LIBERO eval; hiTool and hiVLA have connectors with offline tests.
 - **Agents**: fourteen in the registry, all running on every backend; `hiagent agents` lists each with its wired/stub state. The catalogue, grouped by how the model acts, is in [Supported agents](#supported-agents) below.
 
@@ -147,8 +147,9 @@ selection. The three cell recipes (`pyrua_lean`, `hexashell`, `fast_rua`) are th
 PyRUA-Lean → HexaShell → Fast-RUA lineage and share hiAgent's cell engine. Two
 kinds of project are deliberately *not* agents here: PyRUA-REAL (a two-role
 multi-agent RSI loop) waits on a multi-agent method hiAgent does not have, and
-policy models that emit actions directly (pear, Show-Harness, OpenETA's ETA0)
-belong in the hiVLA / hiBench lane, not as agents. The agents, the registry and
+policy models that emit numeric action chunks (pear, Show-Harness) belong in
+the hiVLA / hiBench lane, not as agents. OpenETA's ETA0, which writes one action
+per turn in its reply, is served by [hiLLM](https://github.com/humanoidintelligence/hiLLM); a hiAgent recipe for it is planned. The agents, the registry and
 how to write one are in [docs/agents.md](docs/agents.md).
 
 ## Repository structure
@@ -243,7 +244,7 @@ If you use hiAgent in your research, please cite it:
 
 ```bibtex
 @misc{hiagent,
-  title  = {hiAgent: An Open Framework for Robot Agents},
+  title  = {hiAgent: A Unified Modular Framework for Robot Agents},
   author = {Li, Peng and Zhang, Yifei and Qiu, Xipeng},
   year   = {2026},
   url    = {https://github.com/humanoidintelligence/hiAgent}
