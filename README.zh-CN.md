@@ -6,9 +6,9 @@
 
 [OpenMOSS](https://openmoss.ai) / [上海创智学院](https://www.sii.edu.cn/) / [复旦大学](https://www.fudan.edu.cn/)
 
-[English](./README.md) | **简体中文** · **文档：**[架构](docs/architecture.zh-CN.md) · [agent](docs/agents.zh-CN.md) · [API 参考](docs/api.zh-CN.md)
+[English](./README.md) | **简体中文** · **文档：**[架构](docs/architecture.zh-CN.md) · [agent](docs/agents.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · **PyPI：**[hiagent](https://pypi.org/project/hiagent/)
 
-**配套项目：**[hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiLLM](https://github.com/humanoidintelligence/hiLLM) · [hiApp](https://github.com/humanoidintelligence/hiApp)
+**配套项目：**[hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiLLM](https://github.com/humanoidintelligence/hiLLM) · [hiUI](https://github.com/humanoidintelligence/hiUI)
 
 <!-- agents-gallery:start -->
 
@@ -139,14 +139,20 @@ hiAgent/
 backend 和 MCP 客户端。装全套、检查本机、跑离线测试:
 
 ```bash
+pip install hiagent        # 核心 harness；按需加 extra，例如 'hiagent[claude,openai,mcp]' 或 'hiagent[bench]'
+hiagent preflight          # 检查依赖、凭据，以及（带 --mcp 时）某个 server；什么都不改
+```
+
+从源码装（开发，或跑离线测试）：
+
+```bash
 git clone https://github.com/humanoidintelligence/hiAgent.git && cd hiAgent
-pip install -e '.[dev]'    # 或 '.' 仅装 harness 核心
-hiagent preflight          # 检查依赖、凭据,以及（带 --mcp 时）某个 server；什么都不改
+pip install -e '.[dev]'
 pytest                     # 整条循环，离线：无模型、无机器人、无网络
 ```
 
-`.` 装自成一体的核心。`[dev]` 和 `[bench]` 还会带上 `hirobot[mcp]`，它不在 PyPI 上——
-先从 [hiRobot](https://github.com/humanoidintelligence/hiRobot) 仓库装(见其文档)。
+核心安装自成一体。`[dev]` 和 `[bench]` 两个 extra 会从 PyPI 带上
+[`hirobot[mcp]`](https://pypi.org/project/hirobot/)。
 
 **列出 agent。**
 

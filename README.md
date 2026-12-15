@@ -6,9 +6,9 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Architecture](docs/architecture.md) · [Agents](docs/agents.md) · [API reference](docs/api.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Architecture](docs/architecture.md) · [Agents](docs/agents.md) · [API reference](docs/api.md) · **PyPI:** [hiagent](https://pypi.org/project/hiagent/)
 
-**Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiLLM](https://github.com/humanoidintelligence/hiLLM) · [hiApp](https://github.com/humanoidintelligence/hiApp)
+**Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiLLM](https://github.com/humanoidintelligence/hiLLM) · [hiUI](https://github.com/humanoidintelligence/hiUI)
 
 <!-- agents-gallery:start -->
 
@@ -195,15 +195,20 @@ hiAgent/
 and run the offline suite:
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiAgent.git && cd hiAgent
-pip install -e '.[dev]'    # or '.' for the core harness only
+pip install hiagent        # core harness; add extras as needed, e.g. 'hiagent[claude,openai,mcp]' or 'hiagent[bench]'
 hiagent preflight          # check dependencies, credentials and (with --mcp) a server; changes nothing
+```
+
+From source (to develop, or to run the offline test suite):
+
+```bash
+git clone https://github.com/humanoidintelligence/hiAgent.git && cd hiAgent
+pip install -e '.[dev]'
 pytest                     # the whole loop, offline: no model, no robot, no network
 ```
 
-`.` installs the self-contained core. `[dev]` and `[bench]` also add `hirobot[mcp]`,
-which is not on PyPI — install it from the
-[hiRobot](https://github.com/humanoidintelligence/hiRobot) repo first (see its docs).
+The core install is self-contained. The `[dev]` and `[bench]` extras also install
+[`hirobot[mcp]`](https://pypi.org/project/hirobot/) from PyPI.
 
 **List the agents.**
 

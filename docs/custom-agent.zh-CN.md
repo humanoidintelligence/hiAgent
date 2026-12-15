@@ -12,7 +12,7 @@
 每个配套工具是独立进程，经 MCP/HTTP 通信，所以各自可用一个环境：
 
 ```bash
-pip install -e '.[claude,openai,mcp]'   # 装 hiAgent 和你需要的模型 + MCP extra
+pip install 'hiagent[claude,openai,mcp]'   # 装 hiAgent 和你需要的模型 + MCP extra
 hiagent preflight --json                # 查依赖和 backend 凭据；不改任何东西
 ```
 
@@ -108,7 +108,7 @@ hiagent run --agent mypkg.my_agent:SPEC --task "pick up the cup" \
 经 HTTP 对它评一个套件（远程 policy/env 分离）：
 
 ```bash
-pip install -e ".[bench]"          # hirobot[mcp]（不在 PyPI，见其文档）；核心包不依赖 hibench
+pip install "hiagent[bench]"      # 从 PyPI 带上 hirobot[mcp]；核心包不依赖 hibench
 pip install "hibench[libero]"      # hibench 加套件（不在 PyPI，见其文档）
 export MUJOCO_GL=egl
 export LIBERO_CONFIG_PATH=/path/to/libero/config

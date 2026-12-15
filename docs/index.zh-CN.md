@@ -12,15 +12,20 @@ hiAgent 是**统一、模块化的机器人智能体框架**。它是把 hi 系�
 ## 安装
 
 ```bash
+pip install hiagent        # 核心 harness；按需加 extra，例如 'hiagent[claude,openai,mcp]' 或 'hiagent[bench]'
+hiagent preflight          # 检查依赖、凭据，以及（带 --mcp 时）某个 server；什么都不改
+```
+
+从源码装（开发，或跑离线测试）：
+
+```bash
 git clone https://github.com/humanoidintelligence/hiAgent.git && cd hiAgent
-pip install -e '.[dev]'    # 或 '.' 只装核心 harness
-hiagent preflight          # 检查依赖、凭据与（加 --mcp）服务器；不改动任何东西
+pip install -e '.[dev]'
 pytest                     # 整条循环，离线：无模型、无机器人、无网络
 ```
 
-核心安装（`pip install -e '.'`）自成一体。`[dev]` 和 `[bench]` 两个 extra 会带上
-`hirobot[mcp]`，它不在 PyPI 上——先从 [hiRobot](https://github.com/humanoidintelligence/hiRobot)
-仓库装(见其文档)。
+核心安装自成一体。`[dev]` 和 `[bench]` 两个 extra 会从 PyPI 带上
+[`hirobot[mcp]`](https://pypi.org/project/hirobot/)。
 
 ## 快速开始
 

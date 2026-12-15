@@ -20,15 +20,20 @@ by the hi lower-level frameworks. hiAgent itself knows no robot and no model.
 ## Install
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiAgent.git && cd hiAgent
-pip install -e '.[dev]'    # or '.' for the core harness only
+pip install hiagent        # core harness; add extras as needed, e.g. 'hiagent[claude,openai,mcp]' or 'hiagent[bench]'
 hiagent preflight          # check dependencies, credentials and (with --mcp) a server; changes nothing
+```
+
+From source (to develop, or to run the offline test suite):
+
+```bash
+git clone https://github.com/humanoidintelligence/hiAgent.git && cd hiAgent
+pip install -e '.[dev]'
 pytest                     # the whole loop, offline: no model, no robot, no network
 ```
 
-The core install (`pip install -e '.'`) is self-contained. The `[dev]` and
-`[bench]` extras add `hirobot[mcp]`, which is not on PyPI — install it from the
-[hiRobot](https://github.com/humanoidintelligence/hiRobot) repo first (see its docs).
+The core install is self-contained. The `[dev]` and `[bench]` extras also install
+[`hirobot[mcp]`](https://pypi.org/project/hirobot/) from PyPI.
 
 ## Quick start
 

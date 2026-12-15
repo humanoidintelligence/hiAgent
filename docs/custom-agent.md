@@ -13,7 +13,7 @@ The whole loop is five steps: install, write, debug offline, connect to a robot,
 Each sibling tool is its own process, reached over MCP/HTTP, so each can have its own environment:
 
 ```bash
-pip install -e '.[claude,openai,mcp]'   # hiAgent with the model + MCP extras you need
+pip install 'hiagent[claude,openai,mcp]'   # hiAgent with the model + MCP extras you need
 hiagent preflight --json                # check deps and backend credentials; changes nothing
 ```
 
@@ -114,7 +114,7 @@ Evaluation is initiated from hiAgent; hiBench owns the episode loop, seeds, budg
 policy/env split):
 
 ```bash
-pip install -e ".[bench]"          # hirobot[mcp] (not on PyPI; see its docs); the core has no hibench dependency
+pip install "hiagent[bench]"      # adds hirobot[mcp] from PyPI; the core has no hibench dependency
 pip install "hibench[libero]"      # hibench + the suite (not on PyPI; see its docs)
 export MUJOCO_GL=egl
 export LIBERO_CONFIG_PATH=/path/to/libero/config
