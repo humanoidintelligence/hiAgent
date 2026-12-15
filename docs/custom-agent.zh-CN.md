@@ -109,7 +109,8 @@ hiagent run --agent mypkg.my_agent:SPEC --task "pick up the cup" \
 
 ```bash
 pip install "hiagent[bench]"      # 从 PyPI 带上 hirobot[mcp]；核心包不依赖 hibench
-pip install "hibench[libero]"      # hibench 加套件（不在 PyPI，见其文档）
+pip install "hibench[libero]"      # 从 PyPI 装 hibench 和这个套件的依赖
+hibench setup libero               # 装 LIBERO 本体和资源，见 hiBench 的 docs/benchmarks/libero.md
 export MUJOCO_GL=egl
 export LIBERO_CONFIG_PATH=/path/to/libero/config
 

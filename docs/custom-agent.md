@@ -115,7 +115,8 @@ policy/env split):
 
 ```bash
 pip install "hiagent[bench]"      # adds hirobot[mcp] from PyPI; the core has no hibench dependency
-pip install "hibench[libero]"      # hibench + the suite (not on PyPI; see its docs)
+pip install "hibench[libero]"      # hibench from PyPI + the suite's dependencies
+hibench setup libero               # fetch LIBERO and its assets; see hiBench docs/benchmarks/libero.md
 export MUJOCO_GL=egl
 export LIBERO_CONFIG_PATH=/path/to/libero/config
 
