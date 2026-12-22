@@ -59,14 +59,16 @@ def _echo_finish_responder() -> Any:
 
 
 def run_task(*, agent: str, task: str, backend: str, prompt: str | None, mcp: str | None,
-             as_json: bool, max_calls: int | None, wall_clock_s: float | None) -> int:
+             as_json: bool, max_calls: int | None, wall_clock_s: float | None,
+             mcp_stdio: str | None = None) -> int:
     """Run one task to the end and print the result (``hiagent run``).
 
     Two modes. Offline (default, ``--backend echo``, no ``--mcp``): no model and no robot; builds the
     agent and drives the harness to a clean finish, to check an agent is wired and runnable here.
     Connected (``--mcp URL`` with a real backend such as ``claude`` / ``api``): connects to the MCP
     server, gives the agent its tools, and drives a real episode (reusing
-    :func:`hiagent.serve.drive_agent_over_mcp`).
+    :func:`hiagent.serve.drive_agent_over_mcp`). ``--mcp-stdio "CMD ARGS"`` instead starts an MCP
+    server as a subprocess and talks to it over stdin/stdout; the subprocess stops when the run ends.
 
     Exit codes: ``0`` the run completed (whatever the agent's outcome); ``2`` an argument or
     connection error (unknown agent/backend, bad agent path, MCP unreachable). Errors are reported on
@@ -80,17 +82,33 @@ def run_task(*, agent: str, task: str, backend: str, prompt: str | None, mcp: st
     except ValueError as exc:
         print(f"run: {exc}", file=sys.stderr)
         return 2
+    server: Any = mcp
+    if mcp_stdio is not None:
+        if mcp:
+            print("run: give --mcp or --mcp-stdio, not both", file=sys.stderr)
+            return 2
+        try:
+            server = _stdio_server(mcp_stdio)
+        except ValueError as exc:
+            print(f"run: --mcp-stdio: {exc}", file=sys.stderr)
+            return 2
 
     limits = Limits(max_policy_calls=max_calls, wall_clock_s=wall_clock_s)
     config: dict[str, Any] = {"agent": agent, "backend": backend}
     if prompt is not None:
         config["prompt"] = prompt
     config["episode_id"] = "run"
+    if backend == "echo":
+        # No model: finish at once, so a connected echo run checks connect + build + loop.
+        config["backend_options"] = {"responder": _echo_finish_responder()}
 
     try:
-        if mcp:
+        if server:
             from hiagent.serve import drive_agent_over_mcp
-            result = drive_agent_over_mcp(mcp, task, config=config, limits=limits)
+            from hiagent.tools.mcp import bearer_headers
+            headers = bearer_headers() if isinstance(server, str) else None
+            extra = {"headers": headers} if headers else {}
+            result = drive_agent_over_mcp(server, task, config=config, limits=limits, **extra)
         else:
             result = _run_offline(agent=agent, task=task, backend=backend, prompt=prompt,
                                   limits=limits)
@@ -98,7 +116,7 @@ def run_task(*, agent: str, task: str, backend: str, prompt: str | None, mcp: st
         print(f"run: {exc}", file=sys.stderr)
         return 2
     except (OSError, ConnectionError) as exc:  # MCP unreachable
-        print(f"run: could not reach MCP server {mcp!r}: {exc}", file=sys.stderr)
+        print(f"run: could not reach MCP server {str(server)!r}: {exc}", file=sys.stderr)
         return 2
 
     if as_json:
@@ -115,6 +133,18 @@ def run_task(*, agent: str, task: str, backend: str, prompt: str | None, mcp: st
         if result.config_hash:
             print(f"config_hash: {result.config_hash}")
     return 0
+
+
+def _stdio_server(command_line: str) -> Any:
+    """``"CMD ARGS"`` (shell-style quoting, no shell) to a :class:`~hiagent.tools.mcp.StdioServer`."""
+    import shlex
+
+    from hiagent.tools.mcp import StdioServer
+
+    argv = shlex.split(command_line)
+    if not argv:
+        raise ValueError("empty command")
+    return StdioServer(argv[0], tuple(argv[1:]))
 
 
 def _run_offline(*, agent: str, task: str, backend: str, prompt: str | None, limits: Any) -> Any:
@@ -207,7 +237,11 @@ def main(argv: list[str] | None = None) -> int:
                        help="backend name (default echo; use claude/api with --mcp for a real run)")
     run_p.add_argument("--prompt", default=None, help="override the agent's default system prompt")
     run_p.add_argument("--mcp", default=None, metavar="URL",
-                       help="connect to this MCP server for the robot/perception tools (real run)")
+                       help="connect to this MCP server for the robot/perception tools (real run); "
+                            "a bearer token in $HIAGENT_MCP_TOKEN is sent as Authorization")
+    run_p.add_argument("--mcp-stdio", default=None, metavar="COMMAND", dest="mcp_stdio",
+                       help="start this command as an MCP server over stdin/stdout instead, e.g. "
+                            "\"deskdive mcp --headless\" (quoted as one argument; no shell)")
     run_p.add_argument("--max-calls", type=int, default=None, dest="max_calls",
                        help="cap the number of policy calls")
     run_p.add_argument("--wall-clock-s", type=float, default=None, dest="wall_clock_s",
@@ -237,7 +271,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         return run_task(agent=args.agent, task=args.task, backend=args.backend,
                         prompt=args.prompt, mcp=args.mcp, as_json=args.as_json,
-                        max_calls=args.max_calls, wall_clock_s=args.wall_clock_s)
+                        max_calls=args.max_calls, wall_clock_s=args.wall_clock_s,
+                        mcp_stdio=args.mcp_stdio)
     if args.command == "serve":
         return serve_episodes(args.host, args.port)
     if args.command == "preflight":

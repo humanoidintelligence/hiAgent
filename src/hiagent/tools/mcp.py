@@ -1,10 +1,18 @@
 """A generic MCP server as host tools for an agent.
 
 hiAgent reaches robot bodies and perception over MCP (DESIGN.md section 2). This module is the
-transport-neutral core: :func:`connect_mcp` opens one streamable-HTTP client to any MCP server,
-lists its tools and wraps the allowed ones as :class:`~hiagent.tools.base.HostTool`. hiTool
-(``tools/hitool.py``) and the native robot agent both build on it; nothing here is hiTool- or
-robot-specific.
+transport-neutral core: :func:`connect_mcp` opens one client to any MCP server, lists its tools
+and wraps the allowed ones as :class:`~hiagent.tools.base.HostTool`. hiTool (``tools/hitool.py``)
+and the native robot agent both build on it; nothing here is hiTool- or robot-specific.
+
+Two transports: a URL is reached over streamable HTTP; a :class:`StdioServer` is started as a
+subprocess and spoken to over its stdin/stdout (the server lives as long as the client and is
+stopped by :meth:`McpClient.close`). Servers that only offer stdio, such as desktop-control agents,
+use the second.
+
+A JSON-RPC error the server answers a tool call with (a refused or blocked action) comes back to
+the model as a failed tool result, like an ``isError`` result, instead of ending the run. A lost
+connection (the server process exited, the HTTP session dropped) raises ``ConnectionError``.
 
 Image arguments: an MCP ``image`` parameter takes a path, raw base64 or a data URI. The model
 cannot copy image bytes, so it refers to an image of the current observation by camera name
@@ -21,7 +29,8 @@ import json
 import threading
 from collections.abc import Mapping, Sequence
 from concurrent.futures import Future
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Union
 
 from hiagent.backends.model.base import Image, Part, Text, ToolDef
 from hiagent.tools.base import HostTool
@@ -78,37 +87,174 @@ class _Loop:
         self.thread.join(5)
 
 
-class McpClient:
-    """One MCP connection to a server over streamable HTTP.
+@dataclass(frozen=True)
+class StdioServer:
+    """An MCP server started as a subprocess and reached over its stdin/stdout.
 
     Args:
-        url: Server URL.
-        timeout_s: Per-call timeout.
+        command: The executable to start (looked up on ``PATH`` if not a path).
+        args: Its arguments, e.g. ``("mcp", "--headless")``.
+        env: Extra environment variables. The subprocess otherwise gets only the MCP SDK's small
+            default environment (``HOME``, ``PATH``, ``USER`` and the like) plus this process's
+            display variables (:data:`DISPLAY_ENV`), so a desktop server reaches the same screen.
+            A key given here wins over the inherited one.
+        cwd: Working directory for the subprocess.
     """
 
-    def __init__(self, url: str, timeout_s: float = 300.0) -> None:
-        self.url = url
+    command: str
+    args: Sequence[str] = ()
+    env: Mapping[str, str] | None = None
+    cwd: str | None = None
+
+    def __str__(self) -> str:
+        return "stdio:" + " ".join([self.command, *self.args])
+
+
+#: Display variables a stdio subprocess inherits from this process when set (X11, Wayland).
+DISPLAY_ENV = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR")
+
+
+def _stdio_env(extra: Mapping[str, str] | None) -> dict[str, str] | None:
+    """Inherited display variables with ``extra`` on top; ``None`` when there is nothing to add."""
+    import os
+
+    env = {k: os.environ[k] for k in DISPLAY_ENV if os.environ.get(k)}
+    env.update(extra or {})
+    return env or None
+
+
+#: Where an MCP server is: a streamable-HTTP URL, or a subprocess to start.
+McpServer = Union[str, StdioServer]
+
+
+def _transport_lost(exc: Any) -> bool:
+    """Whether an ``MCPError`` means the connection is gone rather than the server refusing a call.
+
+    The SDK reports a closed connection as ``CONNECTION_CLOSED`` with the message ``"Connection
+    closed"`` (stdio process exited, session closed) or ``"SSE stream ..."`` (HTTP stream dropped),
+    and a 404 on a live HTTP session as ``INVALID_REQUEST "Session terminated"``. Those are
+    infrastructure failures the run must not hide from its caller.
+
+    The code alone is not enough: ``CONNECTION_CLOSED`` is -32000, the first code of JSON-RPC's
+    server-error range, which servers also use for ordinary refusals (DeskDive answers an unknown
+    monitor with ``-32000 "Invalid input: monitor primary"``). Such a refusal goes to the model as a
+    failed tool result. A connection that is really gone is also caught by the caller's
+    ``client.alive`` check, whatever the message.
+    """
+    from mcp.types import CONNECTION_CLOSED, INVALID_REQUEST
+
+    code = getattr(exc, "code", None)
+    message = getattr(exc, "message", "") or ""
+    if code == CONNECTION_CLOSED:
+        return message == "Connection closed" or message.startswith("SSE stream ")
+    return code == INVALID_REQUEST and message == "Session terminated"
+
+
+def _first_leaf(exc: BaseException) -> BaseException:
+    """The first non-group exception inside an exception group (py311+), else ``exc`` itself."""
+    while getattr(exc, "exceptions", None):
+        exc = exc.exceptions[0]  # type: ignore[attr-defined]
+    return exc
+
+
+class McpClient:
+    """One MCP connection to a server, over streamable HTTP or stdio.
+
+    The transport and session are entered and exited by one long-lived task on a background event
+    loop, so closing runs in the task that opened them (the SDK's task groups require it). For a
+    :class:`StdioServer`, :meth:`close` also stops the subprocess: the SDK closes its stdin, then
+    terminates and finally kills it if it does not exit.
+
+    Args:
+        server: A URL (streamable HTTP) or a :class:`StdioServer`.
+        timeout_s: Per-call timeout.
+        headers: Extra HTTP headers sent with every request to a URL server, e.g.
+            ``{"Authorization": "Bearer ..."}``. Kept private: never logged, printed or put in an
+            error message. Not allowed with a :class:`StdioServer`.
+    """
+
+    def __init__(self, server: McpServer, timeout_s: float = 300.0,
+                 headers: Mapping[str, str] | None = None) -> None:
+        if headers and not isinstance(server, str):
+            raise ValueError("headers only apply to an HTTP MCP server, not a stdio one")
+        self.server = server
+        self.url = server if isinstance(server, str) else None
         self.timeout_s = timeout_s
+        self._headers = dict(headers) if headers else None
         self._loop = _Loop()
         self._session: Any = None
-        self._stack: Any = None
+        self._task: Any = None
+        self._closing: Any = None
+        self._closed = False
+        self._opened: Any = None
+        self._refused: int | None = None  # 401/403 seen from a URL server (the SDK drops it)
         try:
-            self._loop.run(self._open(), timeout=30)
-        except BaseException:
-            self._loop.stop()
-            raise
+            self._loop.run(self._start(), timeout=30)
+        except BaseException as exc:
+            self._shutdown_quietly()
+            if isinstance(exc, (KeyboardInterrupt, SystemExit, OSError)):
+                raise
+            # The SDK reports a server that never answered as an exception group (or a bare
+            # MCPError); give callers one ConnectionError, as for an unreachable URL.
+            leaf = _first_leaf(exc)
+            if self._refused is not None:
+                hint = ("a token was sent but was refused (wrong or revoked?)" if headers
+                        else f"no token was sent; set ${TOKEN_ENV}")
+                raise ConnectionError(f"MCP server {server} refused the connection "
+                                      f"(HTTP {self._refused}, likely an auth failure: "
+                                      f"{hint})") from exc
+            raise ConnectionError(f"MCP server {server} did not start: "
+                                  f"{type(leaf).__name__}: {leaf}") from exc
 
-    async def _open(self) -> None:
+    async def _start(self) -> None:
+        opened = asyncio.get_running_loop().create_future()
+        self._opened = opened
+        self._closing = asyncio.Event()
+        self._task = asyncio.ensure_future(self._hold(opened))
+        await asyncio.shield(opened)
+
+    async def _hold(self, opened: Any) -> None:
+        """Open the transport and session, wait for :meth:`close`, then exit them in this task."""
         from contextlib import AsyncExitStack
 
         from mcp import ClientSession
-        from mcp.client.streamable_http import streamable_http_client
 
-        self._stack = AsyncExitStack()
-        streams = await self._stack.enter_async_context(streamable_http_client(self.url))
-        read, write = streams[0], streams[1]
-        self._session = await self._stack.enter_async_context(ClientSession(read, write))
-        await self._session.initialize()
+        try:
+            async with AsyncExitStack() as stack:
+                read, write = await self._transport(stack)
+                self._session = await stack.enter_async_context(ClientSession(read, write))
+                await self._session.initialize()
+                opened.set_result(None)
+                await self._closing.wait()
+        except BaseException as exc:
+            if not opened.done():
+                opened.set_exception(exc)
+                return
+            raise
+
+    async def _transport(self, stack: Any) -> tuple[Any, Any]:
+        if isinstance(self.server, StdioServer):
+            from mcp.client.stdio import StdioServerParameters, stdio_client
+
+            params = StdioServerParameters(command=self.server.command,
+                                           args=list(self.server.args),
+                                           env=_stdio_env(self.server.env),
+                                           cwd=self.server.cwd)
+            streams = await stack.enter_async_context(stdio_client(params))
+        else:
+            from mcp.client.streamable_http import streamable_http_client
+            from mcp.shared._httpx_utils import create_mcp_http_client
+
+            async def note_refusal(response: Any) -> None:
+                if response.status_code in (401, 403) and self._refused is None:
+                    self._refused = response.status_code
+
+            http_client = await stack.enter_async_context(
+                create_mcp_http_client(headers=self._headers))
+            http_client.event_hooks["response"].append(note_refusal)
+            streams = await stack.enter_async_context(
+                streamable_http_client(self.server, http_client=http_client))
+        return streams[0], streams[1]
 
     def list_tools(self) -> list[Any]:
         result = self._loop.run(self._session.list_tools(), timeout=30)
@@ -118,14 +264,43 @@ class McpClient:
         return self._loop.run(self._session.call_tool(name, dict(arguments)),
                               timeout=self.timeout_s)
 
-    def close(self) -> None:
-        if self._stack is not None:
+    @property
+    def alive(self) -> bool:
+        """Whether the connection is still open (the task holding it has not ended)."""
+        return not self._closed and self._task is not None and not self._task.done()
+
+    async def _stop(self) -> None:
+        """Ask the holder task to exit; cancel it if it does not finish in time (e.g. stuck opening)."""
+        task = self._task
+        if task is None:
+            return
+        self._task = None
+        if self._closing is not None:
+            self._closing.set()
+        if self._opened is None or not self._opened.done():
+            # Still opening (e.g. stuck in the handshake): nothing will see the closing event.
+            task.cancel()
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout=10)
+        except BaseException:  # noqa: BLE001 - timed out or failed while closing: force it
+            task.cancel()
             try:
-                self._loop.run(self._stack.aclose(), timeout=10)
-            except Exception:  # noqa: BLE001, S110 - closing a dead connection
+                await asyncio.wait_for(task, timeout=10)
+            except BaseException:  # noqa: BLE001, S110 - closing a dead connection
                 pass
-            self._stack = None
+
+    def _shutdown_quietly(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._loop.run(self._stop(), timeout=25)
+        except Exception:  # noqa: BLE001, S110 - closing a dead connection
+            pass
         self._loop.stop()
+
+    def close(self) -> None:
+        self._shutdown_quietly()
 
 
 def _attr(obj: Any, *names: str) -> Any:
@@ -195,26 +370,43 @@ class McpTool(HostTool):
                         for k, v in arguments.items()}
         except ValueError as exc:
             return [Text(f"{self.definition.name}: {exc}")], True
-        return result_parts(self.client.call(self.definition.name, resolved))
+        from mcp.shared.exceptions import MCPError
+
+        try:
+            result = self.client.call(self.definition.name, resolved)
+        except MCPError as exc:
+            if _transport_lost(exc) or not getattr(self.client, "alive", True):
+                # The connection is gone (server crashed, session dropped): an infrastructure
+                # failure for the caller, not a tool result for the model to retry.
+                raise ConnectionError(f"MCP connection lost during {self.definition.name}: "
+                                      f"{exc}") from exc
+            # The server answered with a JSON-RPC error (e.g. the action was refused because the
+            # session is paused or awaiting a local confirmation): the model sees it and decides.
+            return [Text(f"{self.definition.name}: server error: {exc}")], True
+        return result_parts(result)
 
 
-def connect_mcp(url: str, allow: Sequence[str] | None = None, timeout_s: float = 300.0,
-                tool_factory: Any = None) -> tuple[McpClient, list[HostTool]]:
+def connect_mcp(url: McpServer, allow: Sequence[str] | None = None, timeout_s: float = 300.0,
+                tool_factory: Any = None, headers: Mapping[str, str] | None = None,
+                ) -> tuple[McpClient, list[HostTool]]:
     """Connect to an MCP server and wrap its tools as host tools.
 
     Args:
-        url: Server URL.
+        url: Server URL (streamable HTTP), or a :class:`StdioServer` to start as a subprocess.
         allow: Tool names to expose; ``None`` exposes every tool. A name the server does not offer
             is an error.
         timeout_s: Per-call timeout.
         tool_factory: ``(client, name, description, input_schema) -> HostTool`` to build each tool;
             defaults to :class:`McpTool`. hiTool passes its own to keep its historical class name.
+        headers: Extra HTTP headers for a URL server, such as a bearer token for a server that
+            requires login (see :func:`bearer_headers`). Never logged or put in an error message.
 
     Returns:
-        The client (close it after the episode or run) and the wrapped tools.
+        The client (close it after the episode or run; for a stdio server this stops the
+        subprocess) and the wrapped tools.
     """
     factory = tool_factory or McpTool
-    client = McpClient(url, timeout_s)
+    client = McpClient(url, timeout_s, headers=headers) if headers else McpClient(url, timeout_s)
     try:
         offered: dict[str, Any] = {t.name: t for t in client.list_tools()}
         names = list(offered) if allow is None else list(allow)
@@ -231,5 +423,21 @@ def connect_mcp(url: str, allow: Sequence[str] | None = None, timeout_s: float =
     return client, tools
 
 
-__all__ = ("IMAGE_HINT", "McpClient", "McpTool", "connect_mcp", "image_params", "resolve_image",
-           "result_parts")
+#: Environment variable ``hiagent run --mcp`` reads a bearer token from.
+TOKEN_ENV = "HIAGENT_MCP_TOKEN"
+
+
+def bearer_headers(env: str = TOKEN_ENV) -> dict[str, str] | None:
+    """``{"Authorization": "Bearer <token>"}`` from the environment variable ``env``, else ``None``.
+
+    For an MCP server that requires a login token (a hiUI server started with ``--login``, say).
+    Read the token from the environment rather than writing it into code or config files.
+    """
+    import os
+
+    token = os.environ.get(env, "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else None
+
+
+__all__ = ("IMAGE_HINT", "TOKEN_ENV", "McpClient", "McpServer", "McpTool", "StdioServer",
+           "bearer_headers", "connect_mcp", "image_params", "resolve_image", "result_parts")

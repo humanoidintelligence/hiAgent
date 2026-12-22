@@ -37,6 +37,7 @@ class LoopResult:
             (the session ended without a ``finish`` call).
         usage: Tokens and requests spent across every turn.
         calls: How many tool calls the model made (``finish`` included).
+        nudges: How many turns ended without a tool call and were answered with :data:`NUDGE`.
         events: One entry per tool call (name, whether it errored) and per skipped call (name, why).
         tool_stats: How the backend handled turns with several tool calls
             (``multi_tool_turns``/``tool_calls_executed``/``tool_calls_skipped``); see
@@ -47,6 +48,7 @@ class LoopResult:
     stop_reason: str
     usage: Usage
     calls: int = 0
+    nudges: int = 0
     events: list[dict[str, Any]] = field(default_factory=list)
     tool_stats: dict[str, int] = field(default_factory=dict)
 
@@ -85,7 +87,9 @@ def run_tool_loop(session: Session, tools: Mapping[str, HostTool], initial: Sequ
         observation: Passed to every ``HostTool.call``; code tools ignore it, but ``finish`` and
             perception tools read it. Code agents pass the bridge's initial observation.
         cancel: An object with a ``cancelled`` property, checked between calls; ``None`` disables.
-        max_calls: Most tool calls allowed before stopping with ``"budget_exhausted"``.
+        max_calls: Most model rounds allowed before stopping with ``"budget_exhausted"``: each tool
+            call counts, and so does each turn that ended without one and was nudged, so a model
+            that keeps answering in text cannot run past the budget.
         wall_clock_s: Wall-clock budget in seconds, or ``None``.
         finish_name: The terminal tool's name.
         clock: Monotonic clock, injectable for tests; defaults to :func:`time.monotonic`.
@@ -101,6 +105,7 @@ def run_tool_loop(session: Session, tools: Mapping[str, HostTool], initial: Sequ
     usage = Usage()
     events: list[dict[str, Any]] = []
     calls = 0
+    nudges = 0
     answer = ""
     budget = _Budget(cancel, max_calls, clock(), wall_clock_s, clock)
 
@@ -113,15 +118,16 @@ def run_tool_loop(session: Session, tools: Mapping[str, HostTool], initial: Sequ
         reason = "episode finished before this call ran" if stop == "finished" else stop
         session.cancel_pending_batch(reason)  # count/queue the batch's unrun calls, if any
         events.extend(session.skip_events())
-        return LoopResult(answer, stop, usage, calls, events, session.tool_stats())
+        return LoopResult(answer, stop, usage, calls, nudges, events, session.tool_stats())
 
     turn = session.begin(list(initial))
     while True:
         usage.add(turn.usage)
-        stop = budget.stop_reason(calls)
+        stop = budget.stop_reason(calls + nudges)
         if stop is not None:
             return _finish(answer, stop)
         if turn.kind == "ended":
+            nudges += 1
             turn = session.nudge([Text(NUDGE)])
             continue
         name = turn.name or ""

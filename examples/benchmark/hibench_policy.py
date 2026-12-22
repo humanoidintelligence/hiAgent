@@ -85,6 +85,29 @@ def _self_report(SelfReport: Any, *, answer: str, stop_reason: str,
     return SelfReport(success=success, summary=text, metrics=metrics)
 
 
+def _episode_id(episode: Any) -> str | None:
+    """``t{task_id}-r{trial}`` for one hiBench episode, or ``None`` if either part is missing.
+
+    The id the run carries (the ``api`` backend sends it as ``X-Episode-Id``), so a recorder in front
+    of the model service can join each model call to the ``(task_id, trial)`` row in hiBench's
+    ``episodes.jsonl``. The format is a fixed convention shared with that recorder; keep it stable.
+    """
+    task_id = getattr(getattr(episode, "task", None), "task_id", None)
+    trial = getattr(episode, "trial", None)
+    if task_id is None or trial is None:
+        return None
+    return f"t{task_id}-r{trial}"
+
+
+def _with_episode_id(config: Mapping[str, Any], episode: Any) -> dict[str, Any]:
+    """``config`` plus this episode's ``episode_id`` (an explicit one in ``config`` wins)."""
+    eid = _episode_id(episode)
+    out = dict(config)
+    if eid is not None:
+        out.setdefault("episode_id", eid)
+    return out
+
+
 def _usage_brief(usage: Mapping[str, Any] | None) -> str:
     """``in/out/total`` token counts from a serialized ``Usage``, or ``""`` if none are set."""
     if not usage:
@@ -157,7 +180,8 @@ class HiAgentPolicy(Policy):
         robot.connect()
         try:
             robot.reset(episode.seed)
-            result = run_on_robot(robot, episode.instruction, config=self._config(),
+            result = run_on_robot(robot, episode.instruction,
+                                  config=_with_episode_id(self._config(), episode),
                                   limits=Limits(wall_clock_s=wall) if wall else None, handle=handle)
             return _self_report(SelfReport, answer=result.answer, stop_reason=result.stop_reason,
                                 summary=result.summary, usage=result.usage.to_dict(),
@@ -254,7 +278,7 @@ class HiAgentPolicy(Policy):
         body = json.dumps({
             "mcp_url": mcp_url,
             "instruction": episode.instruction,
-            "config": dict(config),
+            "config": _with_episode_id(config, episode),
             "include_events": include_events,
             "episode": {"task": getattr(getattr(episode, "task", None), "task_id", None),
                         "trial": getattr(episode, "trial", None), "seed": episode.seed},

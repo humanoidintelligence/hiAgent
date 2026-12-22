@@ -103,6 +103,18 @@ def test_loop_stops_on_call_budget():
     assert result.calls == 2
 
 
+def test_loop_counts_nudges_toward_the_call_budget():
+    """A model that only ever answers in text is nudged, and each nudge spends a round: the loop
+    stops at ``max_calls`` instead of running until the wall clock (295 requests seen live)."""
+    tools = {"finish": _FinishTool()}
+    session = _session([_ended()] * 50)
+    result = run_tool_loop(session, tools, [Text("go")], observation=OBS, max_calls=5)
+    assert result.stop_reason == "budget_exhausted"
+    assert result.calls == 0
+    assert result.nudges == 5
+    assert result.usage.requests == 6  # the first turn plus five nudged ones
+
+
 def test_loop_stops_when_cancelled():
     class Cancel:
         cancelled = False

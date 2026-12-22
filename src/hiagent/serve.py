@@ -92,9 +92,15 @@ def build_and_run(host: Sequence[Any], instruction: str, *, config: Mapping[str,
     return run(task, agent=agent, backend=backend_name, tools=tools, limits=limits, handle=handle)
 
 
-def drive_agent_over_mcp(mcp_url: str, instruction: str, *, config: Mapping[str, Any],
-                         limits: Limits | None = None, handle: RunHandle | None = None) -> RunResult:
+def drive_agent_over_mcp(mcp_url: Any, instruction: str, *, config: Mapping[str, Any],
+                         limits: Limits | None = None, handle: RunHandle | None = None,
+                         headers: Mapping[str, str] | None = None) -> RunResult:
     """Connect to an MCP server at ``mcp_url``, drive the agent to the end, and return its result.
+
+    ``mcp_url`` is a URL, or a :class:`hiagent.tools.mcp.StdioServer` to start as a subprocess for
+    the run (``hiagent run --mcp-stdio``); the HTTP endpoint only accepts URLs. ``headers`` go with
+    every request to a URL server (``hiagent run`` sends a bearer token from ``HIAGENT_MCP_TOKEN``);
+    the HTTP endpoint never forwards its own credentials to a caller-supplied URL.
 
     The server-side counterpart of the in-process :func:`hiagent.bench.run_on_robot`: the robot
     tools come from :func:`hiagent.tools.mcp.connect_mcp` instead of a local ``RobotTools``. Reset is
@@ -103,7 +109,7 @@ def drive_agent_over_mcp(mcp_url: str, instruction: str, *, config: Mapping[str,
     """
     from hiagent.tools.mcp import connect_mcp
 
-    client, host = connect_mcp(mcp_url)
+    client, host = connect_mcp(mcp_url, headers=headers) if headers else connect_mcp(mcp_url)
     cameras = list(config.get("cameras") or [])
     try:
         return build_and_run(host, instruction, config=config, cameras=cameras,

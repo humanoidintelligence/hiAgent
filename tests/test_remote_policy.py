@@ -164,6 +164,9 @@ def test_remote_rollout_keeps_all_robot_calls_on_the_rollout_thread(agent_server
     assert touched == {rollout_thread}, touched
     # The run's identity config crossed to the server; the endpoint (a location) did not.
     assert record["config"]["agent"] == "rpent" and "endpoint" not in record["config"]
+    # The episode id (t{task_id}-r{trial}) travels in the config, so the serve side's backend sends
+    # it as X-Episode-Id and a recorder can join model calls to hiBench's (task_id, trial) rows.
+    assert record["config"]["episode_id"] == "t0-r0"
     assert report.success is True
     # The self-report folds usage/steps into the summary (SelfReport has no structured field for
     # them, and they were silently dropped before). The answer still leads the string.
@@ -196,3 +199,41 @@ def test_remote_mode_is_selected_only_with_an_endpoint():
     assert p.options["endpoint"] == "http://x"
     assert "endpoint" not in p.identity_options
     assert p.location == {"endpoint": "http://x"}
+
+
+def test_episode_id_is_task_and_trial():
+    glue = load_glue()
+
+    class Ep:
+        trial = 3
+
+        class task:
+            task_id = 12
+
+    assert glue._episode_id(Ep()) == "t12-r3"
+    assert glue._with_episode_id({"agent": "rpent"}, Ep())["episode_id"] == "t12-r3"
+    # An explicit id in the config wins; a missing task or trial leaves the config unchanged.
+    assert glue._with_episode_id({"episode_id": "mine"}, Ep())["episode_id"] == "mine"
+
+    class NoTrial:
+        class task:
+            task_id = 1
+
+    assert glue._episode_id(NoTrial()) is None
+    assert "episode_id" not in glue._with_episode_id({"agent": "rpent"}, NoTrial())
+
+
+def test_in_process_rollout_passes_episode_id(monkeypatch):
+    glue = load_glue()
+    seen: dict = {}
+
+    def fake_run_on_robot(robot, instruction, *, config, limits=None, handle=None):
+        seen.update(config)
+        from hiagent.run import RunResult
+        from hiagent.types import Usage
+        return RunResult(answer="ok", stop_reason="finished", usage=Usage(), latency_s=0.0)
+
+    monkeypatch.setattr(glue, "run_on_robot", fake_run_on_robot)
+    robot = make_robot(TOY_CFG)
+    HiAgentPolicy(agent="rpent", backend="echo").rollout(robot, _Episode())
+    assert seen["episode_id"] == "t0-r0" and seen["agent"] == "rpent"
